@@ -364,9 +364,8 @@ CRED_INPUT = re.compile(r"type\s*=\s*[\"']?password", re.I)
 def content_evidence() -> dict[str, dict[str, bool]]:
     """registrable domain -> {renders_vietnamese, credential_form}, from the stored captures.
 
-    Blocklist corroboration is structurally unavailable for the live stratum (all three lists
-    stopped publishing before the watcher started), so content is the only positive evidence that
-    keeps working. The language test is `vn_filter.is_vietnamese_text`, the same gate as the URL
+    Independent list corroboration is sparse for the live stratum (a channel never corroborates
+    itself, see own_lists), so content is the positive evidence that keeps working. The language test is `vn_filter.is_vietnamese_text`, the same gate as the URL
     corpus' content manifest, so the two cannot disagree about what "Vietnamese" means. A brand-token
     hit rendering no Vietnamese is substring collision or an out-of-scope global site. NEITHER test
     separates a brand's own portal from an impersonation, so exclusions run first and both are
@@ -421,6 +420,47 @@ def load_content_map(path: str) -> dict[str, dict[str, bool]]:
 LIST_ONLY_SOURCES = ("ct_brands",)
 
 
+# A channel never corroborates itself (2026-11-25). `historical_feed_match` means an exact-host
+# record in ANOTHER list; until this date a vn_phishing_live candidate matched its own row in
+# vn_phishing_live/detections.csv (one of label_policy.FEEDS) and was admitted on nothing else.
+# vn_phishing_live is fetch_phishing_feeds.py: the union of OpenPhish, URLhaus, Phishing.Database,
+# PhishTank and the ChongLuaDao denylist sample, filtered to Vietnamese-targeting names, so the
+# sub-feeds its `sources` column names are its own too.
+SOURCE_LISTS = {"vn_phishing_live": frozenset({"vn_phishing_live"}),
+                "chongluadao_live": frozenset({"chongluadao"})}
+SUBFEED_LISTS = {"openphish": "openphish", "chongluadao": "chongluadao"}
+VPL_DETECTIONS = os.path.join("data", "raw", "vn_phishing_live", "detections.csv")
+
+
+def own_lists(ph: pd.DataFrame, vpl_detections: str = VPL_DETECTIONS) -> dict[str, frozenset[str]]:
+    """registered_domain -> the lists that cannot corroborate it. A list is excluded only if EVERY
+    channel that reported the domain is that list (or fed it): a urlscan candidate that
+    vn_phishing_live also listed keeps that list as a second, separate channel. `ph` needs
+    `registered_domain` and `source`."""
+    sub: dict[str, set[str]] = {}
+    if os.path.exists(vpl_detections):
+        det = pd.read_csv(vpl_detections, usecols=["domain", "sources"], dtype=str)
+        for host, srcs in zip(det["domain"].fillna(""), det["sources"].fillna("")):
+            reg = registrable(host)
+            if reg:
+                sub.setdefault(reg, set()).update(
+                    SUBFEED_LISTS[t] for t in srcs.split("|") if t in SUBFEED_LISTS)
+    per: dict[str, list[frozenset[str]]] = {}
+    for reg, src in zip(ph["registered_domain"], ph["source"]):
+        own = set(SOURCE_LISTS.get(src, frozenset()))
+        if src == "vn_phishing_live":
+            own |= sub.get(reg, set())
+        per.setdefault(reg, []).append(frozenset(own))
+    return {reg: frozenset.intersection(*v) for reg, v in per.items()}
+
+
+def corroborating_lists(d: str, blocks: dict[str, set[str]],
+                        own: dict[str, frozenset[str]] | None = None) -> list[str]:
+    """The lists holding exact host `d`, less the ones that are `d`'s own reporting channel."""
+    mine = (own or {}).get(d, frozenset())
+    return [name for name, s in blocks.items() if d in s and name not in mine]
+
+
 def list_only_domains(ph: pd.DataFrame) -> frozenset[str]:
     """Registered domains that ONLY a list-only source reported. `ph` needs `registered_domain`
     and `source`; a domain another source also reported keeps the ordinary rules."""
@@ -431,7 +471,8 @@ def list_only_domains(ph: pd.DataFrame) -> frozenset[str]:
 def audit(domains: list[str], use_content: bool = False,
           content_map: dict[str, bool] | None = None,
           ipmap: dict[str, frozenset[str]] | None = None,
-          list_only: frozenset[str] = frozenset()) -> pd.DataFrame:
+          list_only: frozenset[str] = frozenset(),
+          own: dict[str, frozenset[str]] | None = None) -> pd.DataFrame:
     tranco, allow, blocks = load_tranco(), load_allowlists(), load_blocklists()
     if not tranco:
         print("[!] Tranco lists absent — reputation screening is incomplete; "
@@ -442,7 +483,7 @@ def audit(domains: list[str], use_content: bool = False,
     rows = []
     for d in sorted(set(domains)):
         d = observable(d)[0]
-        hits = [name for name, s in blocks.items() if d in s]
+        hits = corroborating_lists(d, blocks, own)
         in_tranco, in_allow = d in tranco, d in allow
         ev = content.get(d)
         vi = None if ev is None else ev["renders_vietnamese"]
@@ -555,6 +596,7 @@ def main() -> int:
 
     ipmap: dict[str, frozenset[str]] = {}
     list_only: frozenset[str] = frozenset()
+    own: dict[str, frozenset[str]] = {}
     if args.live:
         df = pd.read_csv(os.path.join("data", "raw", "host_infra", "host_infra.csv"),
                          low_memory=False)
@@ -565,6 +607,7 @@ def main() -> int:
         domains = [registrable(h) for h in ph[cond]["domain"].dropna()]
         live = ph[cond].assign(registered_domain=ph[cond]["domain"].map(registrable))
         list_only = list_only_domains(live)
+        own = own_lists(live)
         # Capture-time addresses for the wildcard guard, unioned across attempts so a domain that
         # ever resolved beyond the registry's answer is never mistaken for the wildcard.
         for _, r in ph[cond].iterrows():
@@ -587,7 +630,7 @@ def main() -> int:
     # directory does not exist and the run dies after every DNS probe it just spent.
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     res = audit([d for d in domains if d], use_content=args.content, content_map=cmap,
-                ipmap=ipmap, list_only=list_only)
+                ipmap=ipmap, list_only=list_only, own=own)
     res.to_csv(OUT, index=False)
 
     order = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",

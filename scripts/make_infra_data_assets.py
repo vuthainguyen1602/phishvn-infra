@@ -83,7 +83,7 @@ ADMIT_VERDICTS = frozenset({"historical_feed_match", "credential_form",
                             "vietnamese_content", "vn_lexical"})
 
 SOURCE_LABEL = {
-    "vn_phishing_live": ("phish", "national blacklist, live poll"),
+    "vn_phishing_live": ("phish", "public blocklist union, VN slice"),
     # Not a live poll like the row above it: the collector unions a GitHub mirror of the
     # ChongLuaDao list, whose urls.txt has not changed since 2024-05-16, with the rotating
     # sample the live page server-renders. Depth is a 2024 snapshot; only the sample is

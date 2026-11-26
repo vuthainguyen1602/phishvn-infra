@@ -55,7 +55,7 @@ from genfile import write_generated
 from compphish_features import extract as lex_extract
 from audit_capture_labels import (HOSTED_SUFFIXES, audit, is_hosted_subdomain,
                              is_registry_wildcard, list_only_domains, load_content_map,
-                             registrable)
+                             own_lists, registrable)
 from outcome_gate import OUTCOME_LABELS, trusted_positive_population
 from label_policy import source_tier
 
@@ -217,7 +217,8 @@ def build_population() -> tuple[pd.DataFrame, dict]:
     funnel["phish_historical"] = ph_all.loc[_hist, "registered_domain"].nunique()
     ph_live = ph_all[~_hist]
     audit_tab = audit(sorted(set(ph_live["registered_domain"])), content_map=content,
-                      ipmap=ipmap, list_only=list_only_domains(ph_live))
+                      ipmap=ipmap, list_only=list_only_domains(ph_live),
+                      own=own_lists(ph_live))
     verdict = dict(audit_tab[["registered_domain", "verdict"]].itertuples(index=False, name=None))
     stage_removed: dict[str, str] = {}     # phishing candidates only: where each one left
     # Time-matching means "collected by the same watcher over the same period", not strict containment:

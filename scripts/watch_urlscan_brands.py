@@ -233,7 +233,11 @@ CONTENT_QUERIES = [
     ("task.url:*chuanhoathuebao*", "url:chuanhoathuebao"),
     ("task.url:*tracuuthue*", "url:tracuuthue"),# "tra cứu thuế" — tax lookup lure
     ("task.url:*giaothongvantai*", "url:giaothongvantai"),
-    ("task.url:*utc2*", "url:utc2"),
+    # ("task.url:*utc2*", "url:utc2") removed 2026-11-26: urlscan matches the wildcard anywhere in
+    # the URL, and a four-character token turns up by chance inside base64 tracking links, random
+    # subdomains and IDs. All 51 hits from 2026-09-05 to 2026-11-25 were such matches
+    # (breitbart.com, microsoft.com, canva.com, ...), none a UTC2 lure. title:utc2 and the longer
+    # url: tokens above stay.
     ("task.url:*dhgtvt*", "url:dhgtvt"),
     ("task.url:*vaytien*", "url:vaytien"),
     ("task.url:*trungthuong*", "url:trungthuong"),
