@@ -358,7 +358,11 @@ def load_official() -> set[str]:
                 # the brand-registrant check of 2026-10-28 (06:30 UTC), confirmed by the author on
                 # 2026-10-29: VNPAY as registrant, NS matching vnpay.vn (pavietnam), hosts on
                 # VNPAY's own AS63743; VNPAY's payment-gateway sandbox
-                "vnpaytest.vn"}
+                "vnpaytest.vn",
+                # the brand-registrant check of 2026-11-26 (18:30 UTC), confirmed by the author on
+                # 2026-11-27: Military Commercial Joint Stock Bank (MB) as registrant, registered
+                # 2026-11-25 at Mat Bao; behind Cloudflare; MB's SME banking landing page
+                "giaiphapsme-mbbank.com.vn"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):
