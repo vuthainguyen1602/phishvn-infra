@@ -18,7 +18,7 @@ re-derives every count from the CSVs and forbids evaluation vocabulary in the bu
 
 Reads  data/raw/host_infra/host_infra.csv, data/processed/infra/funnel.csv, accrual.csv,
        label_audit.csv and wildcard_probe.csv (both written by build_population),
-       data/interim/content_map.csv, data/interim/gambling_map.csv, data/raw/ct_benign{,_vn}/seen_domains.txt (where
+       data/interim/content_map.csv, data/interim/gambling_map.csv, data/interim/lure_map.csv, data/raw/ct_benign{,_vn}/seen_domains.txt (where
        present), data/processed/dataset_url.csv (the URL corpus, for the overlap count).
 Writes papers/P4b_infra_data/sections/{tab_files,tab_sources,gen_counts,gen_macros,
        tab_funnel,tab_verdicts,tab_timestamps,tab_availability,tab_benign_age,gen_perish}.tex
@@ -72,12 +72,13 @@ LABEL_AUDIT_CSV = os.path.join(PROC, "infra", "label_audit.csv")
 PROBE_CSV = os.path.join(PROC, "infra", "wildcard_probe.csv")
 CONTENT_MAP_CSV = os.path.join(INTERIM, "content_map.csv")
 GAMBLING_MAP_CSV = os.path.join(INTERIM, "gambling_map.csv")
+LURE_MAP_CSV = os.path.join(INTERIM, "lure_map.csv")
 VN_SUPP_CSV = os.path.join(ROOT, "data", "raw", "ct_benign_vn", "detections.csv")
 P1_URL_CSV = os.path.join(PROC, "dataset_url.csv")
 VN_SUPP_START = "2026-08-21"   # the amendment that registered the .vn supplement (PREREG)
 VERDICTS = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",
             "vn_registry_gated", "list_only_source", "credential_form_only", "gambling_content",
-            "uncorroborated",
+            "vietnamese_content_only", "uncorroborated",
             "no_capture",
             "reputation_screened", "hosted_subdomain", "registry_wildcard")
 # Named, not sliced. `VERDICTS[:4]` put the admit set one careless insertion away from admitting
@@ -148,6 +149,10 @@ DEPOSIT = [
     # reader reproducing the population admits the casinos the build removed.
     ("data/gambling_map.csv", GAMBLING_MAP_CSV, "rows",
      "Gambling vocabulary per candidate page: gambling flag and the terms matched"),
+    # Same reason again: without it a page admitted on Vietnamese text alone need not ask for
+    # anything, and the reader re-admits what the build removed as vietnamese_content_only.
+    ("data/lure_map.csv", LURE_MAP_CSV, "rows",
+     "Whether a candidate's stored page asks for something: visible inputs, app link, terms"),
     # The validation outputs the paper prints tables from. Ours, computed from the files above,
     # so they carry no third-party terms; deposited because a table nobody can re-derive is a
     # claim, not a record. ip_asn.csv is deliberately NOT here: it caches a third-party routing

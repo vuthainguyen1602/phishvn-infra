@@ -185,3 +185,14 @@ both confirmatory populations.
   match live DNS (`dotvndns`). Token `viettel`.
 - `vietteltphcmshop.vn`: registrant Viettel Thành phố Hồ Chí Minh, a branch of Viettel Group;
   name servers match live DNS (`dotvndns`). Token `viettel`.
+
+## 2026-11-27: AEON MALL Binh Duong Canary
+
+Found by a WHOIS / passive-DNS age check of the conditioned phishing arm (registered long before
+detection), not by the brand-registrant check; confirmed by the author the same day.
+
+- `aeonmall-binhduongcanary.com.vn`: registrant RCT Systems Japan, Inc. (registered 2014-04-04,
+  the same day as the English-language twin `aeonmall-binhduongcanary-en.com`); name servers match
+  live DNS (Cloudflare `clark`/`rachel`, the pair AEON MALL's other Vietnamese sites use). Token
+  `aeonmall`. Exploratory stratum of the cloaking cohort and the revisit cohort, admitted
+  2026-10-07/08.

@@ -445,6 +445,70 @@ def gambling_evidence(until: str | None = None) -> dict[str, list[str]]:
     return out
 
 
+# What a lure does that a Vietnamese business page does not have to: it asks. Since 2026-11-27 a
+# candidate admitted on its Vietnamese text alone must also show, in a stored page, a visible
+# input field (search boxes, hidden fields and buttons do not count), a link to an Android
+# package, or the vocabulary of asking for credentials, payment or identity (LURE_TERMS). Without
+# any of these the page gives no content evidence of a lure: the 2026-11-25 build's arm held AEON
+# MALL's own sites, a real-estate site, job boards, vendor demos, 404s and redirect stubs on that
+# tier alone. The rule reads the page only, never a DNS, TLS or WHOIS field.
+LURE_TERMS = ("mật khẩu", "otp", "mã xác thực", "xác thực", "số tài khoản", "số thẻ", "cccd",
+              "căn cước", "đăng nhập", "nhận thưởng", "giải ngân", "khoản vay", "vay ", "hoàn tiền",
+              "tải ứng dụng", "cài đặt ứng dụng", "xác minh", "cập nhật thông tin", "định danh")
+LURE_MAP = os.path.join("data", "interim", "lure_map.csv")
+_INPUT = re.compile(r"<input\b[^>]*>", re.I)
+_SKIP_TYPES = {"hidden", "submit", "button", "checkbox", "radio", "image", "reset", "file"}
+
+
+def visible_inputs(html: str) -> int:
+    n = 0
+    for tag in _INPUT.findall(html):
+        m = re.search(r"type\s*=\s*[\"']?([a-z]+)", tag, re.I)
+        if (m.group(1).lower() if m else "text") in _SKIP_TYPES:
+            continue
+        if re.search(r"search|tim-?kiem|tìm kiếm|keyword|name\s*=\s*[\"']?q\b", tag, re.I):
+            continue
+        n += 1
+    return n
+
+
+def lure_evidence(until: str | None = None) -> dict[str, dict]:
+    """registrable domain -> {inputs, apk, terms} over its stored pages (urlscan_brands and
+    vn_phishing_live DOMs; titles add terms). Only domains with a readable DOM get a row."""
+    from vn_filter import visible_text
+
+    out: dict[str, dict] = {}
+    for path in (DETECTIONS, VPL_DETECTIONS):
+        try:
+            det = pd.read_csv(path, low_memory=False)
+        except OSError:
+            continue
+        for _, r in det.iterrows():
+            if until and str(r.get("first_detected", "")) >= until:
+                continue
+            doc = r.get("dom_file")
+            if not isinstance(doc, str) or not os.path.exists(doc):
+                continue
+            with open(doc, encoding="utf-8", errors="ignore") as f:
+                html = f.read()
+            title = r.get("title") if isinstance(r.get("title"), str) else ""
+            text = (title + " " + visible_text(html)).lower()
+            reg = registrable(r["domain"])
+            cur = out.setdefault(reg, {"inputs": 0, "apk": 0, "terms": set()})
+            cur["inputs"] = max(cur["inputs"], visible_inputs(html))
+            cur["apk"] = max(cur["apk"], int(bool(re.search(r"\.apk\b", html, re.I))))
+            cur["terms"] |= {t for t in LURE_TERMS if t in text}
+    return out
+
+
+def load_lure_map(path: str = LURE_MAP) -> dict[str, bool] | None:
+    """registrable domain -> whether a stored page asks for something. None if the file is absent."""
+    if not os.path.exists(path):
+        return None
+    df = pd.read_csv(path, keep_default_na=False)
+    return {r["registered_domain"]: bool(int(r["solicits"])) for _, r in df.iterrows()}
+
+
 def load_gambling_map(path: str = GAMBLING_MAP) -> dict[str, bool] | None:
     if not os.path.exists(path):
         return None
@@ -529,7 +593,8 @@ def audit(domains: list[str], use_content: bool = False,
           ipmap: dict[str, frozenset[str]] | None = None,
           list_only: frozenset[str] = frozenset(),
           own: dict[str, frozenset[str]] | None = None,
-          gambling: dict[str, bool] | None = None) -> pd.DataFrame:
+          gambling: dict[str, bool] | None = None,
+          lure: dict[str, bool] | None = None) -> pd.DataFrame:
     tranco, allow, blocks = load_tranco(), load_allowlists(), load_blocklists()
     if not tranco:
         print("[!] Tranco lists absent — reputation screening is incomplete; "
@@ -580,6 +645,10 @@ def audit(domains: list[str], use_content: bool = False,
             verdict = "credential_form"
         elif pw:
             verdict = "credential_form_only"
+        # Vietnamese text alone admits only when a stored page also asks for something (inputs,
+        # an app package, or LURE_TERMS); otherwise removed under its own verdict, countable.
+        elif vi and lure is not None and not lure.get(d, False):
+            verdict = "vietnamese_content_only"
         elif vi:
             verdict = "vietnamese_content"
         elif lex:
@@ -648,8 +717,10 @@ def main() -> int:
                          "exit, for --content-map on the analysis host")
     ap.add_argument("--export-gambling", metavar="PATH",
                     help="write the gambling map (domain,gambling,terms) from the stored pages and exit")
+    ap.add_argument("--export-lure", metavar="PATH",
+                    help="write the lure map (domain,solicits,inputs,apk,terms) from the stored pages and exit")
     ap.add_argument("--until", metavar="DATE",
-                    help="with --export-gambling: only detections first recorded before DATE")
+                    help="with --export-gambling / --export-lure: only detections first recorded before DATE")
     ap.add_argument("--reprobe", action="store_true",
                     help="discard the stored probe/resolve caches and ask the network afresh "
                          "(same as PHISHVN_REPROBE=1); the new answers are written back")
@@ -675,6 +746,17 @@ def main() -> int:
                       for k, v in sorted(ev.items())]).to_csv(args.export_gambling, index=False)
         print(f"[+] {args.export_gambling} ({len(ev)} domains with a page, "
               f"{sum(1 for v in ev.values() if v)} gambling)")
+        return 0
+
+    if args.export_lure:
+        ev = lure_evidence(args.until)
+        rows = [{"registered_domain": k,
+                 "solicits": int(bool(v["inputs"] or v["apk"] or v["terms"])),
+                 "inputs": v["inputs"], "apk": v["apk"], "terms": "|".join(sorted(v["terms"]))}
+                for k, v in sorted(ev.items())]
+        pd.DataFrame(rows).to_csv(args.export_lure, index=False)
+        print(f"[+] {args.export_lure} ({len(rows)} domains with a stored page, "
+              f"{sum(r['solicits'] for r in rows)} asking for something)")
         return 0
 
     ipmap: dict[str, frozenset[str]] = {}
@@ -714,11 +796,11 @@ def main() -> int:
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     res = audit([d for d in domains if d], use_content=args.content, content_map=cmap,
                 ipmap=ipmap, list_only=list_only, own=own,
-                gambling=load_gambling_map())
+                gambling=load_gambling_map(), lure=load_lure_map())
     res.to_csv(OUT, index=False)
 
     order = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",
-             "vn_registry_gated", "list_only_source", "credential_form_only", "gambling_content", "uncorroborated",
+             "vn_registry_gated", "list_only_source", "credential_form_only", "gambling_content", "vietnamese_content_only", "uncorroborated",
              "no_capture", "reputation_screened", "hosted_subdomain", "registry_wildcard")
     n = len(res)
     print(f"[i] scope: {scope} -> {n} registrable domains\n")

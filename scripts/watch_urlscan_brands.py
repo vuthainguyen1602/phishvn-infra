@@ -362,7 +362,14 @@ def load_official() -> set[str]:
                 # the brand-registrant check of 2026-11-26 (18:30 UTC), confirmed by the author on
                 # 2026-11-27: Military Commercial Joint Stock Bank (MB) as registrant, registered
                 # 2026-11-25 at Mat Bao; behind Cloudflare; MB's SME banking landing page
-                "giaiphapsme-mbbank.com.vn"}
+                "giaiphapsme-mbbank.com.vn",
+                # 2026-11-27, found by a WHOIS / passive-DNS age check of the conditioned phishing arm
+                # (not by the brand-registrant check), confirmed by the author the same day: AEON
+                # MALL's Vietnamese sites. aeonmall-vietnam.com is AEON MALL's official website on
+                # Wikidata; all three sit on one Cloudflare name-server pair (clark/rachel), were
+                # registered at Mat Bao in 2015-2016 and title themselves as the malls; the .com.vn
+                # twin of the Binh Duong Canary site is registered to RCT Systems Japan (2014)
+                "aeonmall-vietnam.com", "aeonmall-binhtan-en.com", "aeonmall-binhduongcanary-en.com"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):

@@ -108,6 +108,10 @@ CT_BRAND_OWNED = frozenset({
     "viettel-ca.vn",
     # Viettel's Nghe An and Ho Chi Minh City branches as registrants, NS matching live DNS
     "viettelnghean.com.vn", "vietteltphcmshop.vn",
+    # 2026-11-27, found by a WHOIS / passive-DNS age check, confirmed by the author: AEON MALL Binh
+    # Duong Canary's site, registrant RCT Systems Japan (2014-04-04), name servers matching live
+    # DNS; its English twin is in watch_urlscan_brands.load_official() with AEON's other sites
+    "aeonmall-binhduongcanary.com.vn",
 })
 
 # Two noise rules, decided 2026-09-19 on the same reading of the 103 rows (same decision file).
