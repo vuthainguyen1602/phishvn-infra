@@ -50,8 +50,8 @@ phishing feeds are anti-fraud lists — ChongLuaDao is a *chống lừa đảo* 
 betting-stream, investment and adult sites sit in the positive class beside credential phishing.
 Only the `credential_form` verdict is direct evidence that a page asks for a credential. Since
 2026-11-27 the gate removes pages that use online-casino vocabulary (`gambling_content`, from
-`gambling_map.csv`), and a page admitted on Vietnamese text alone must also ask for something
-(`lure_map.csv`, verdict `vietnamese_content_only` otherwise); betting-stream, investment and adult
+`gambling_map.csv`), and a page admitted on Vietnamese text alone is removed as `vietnamese_content_only` when it
+showed itself in full and asked for nothing (`lure_map.csv`); betting-stream, investment and adult
 sites are not screened. **There is no
 `scam` label in this corpus and the gate cannot produce one**; separating the rest needs
 page-level adjudication this collection does not perform.

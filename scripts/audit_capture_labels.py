@@ -456,6 +456,27 @@ LURE_TERMS = ("mật khẩu", "otp", "mã xác thực", "xác thực", "số tà
               "căn cước", "đăng nhập", "nhận thưởng", "giải ngân", "khoản vay", "vay ", "hoàn tiền",
               "tải ứng dụng", "cài đặt ứng dụng", "xác minh", "cập nhật thông tin", "định danh")
 LURE_MAP = os.path.join("data", "interim", "lure_map.csv")
+# Amendment 6 (same day): the absence of an ask counts only on a page that showed itself. A lure's
+# first capture is often a shell: a redirect stub to a random domain ("Đang chuyển hướng..."), a
+# JavaScript app that did not render, a near-empty clone with only the portal's title. On the
+# 2026-11-25 build the plain rule removed such pages (homecredit-vn.*, kekhaithongtindichvucong.com,
+# vn-postindung.online) with the resellers. A page is judged only if its visible text reaches
+# JUDGEABLE_CHARS and it is not a shell, and a page that names a government portal off .gov.vn or
+# mixes scripts in its title (homoglyphs) is impersonation evidence in itself. The threshold was
+# set after reading the removed pages, which the amendment states.
+JUDGEABLE_CHARS = 400
+_SHELL = re.compile(r"enable javascript|đang chuyển hướng|redirecting", re.I)
+_GOV_PORTAL = re.compile(r"cổng dịch vụ công|dịch vụ công quốc gia|bảo hiểm xã hội việt nam|"
+                         r"tổng cục thuế|bộ công an|cổng thông tin điện tử chính phủ", re.I)
+
+
+def mixed_script(s: str) -> bool:
+    """True if letters from a non-Latin script sit in a title (homoglyph spoofing)."""
+    import unicodedata
+    for ch in s:
+        if ch.isalpha() and "LATIN" not in unicodedata.name(ch, "LATIN"):
+            return True
+    return False
 _INPUT = re.compile(r"<input\b[^>]*>", re.I)
 _SKIP_TYPES = {"hidden", "submit", "button", "checkbox", "radio", "image", "reset", "file"}
 
@@ -494,7 +515,15 @@ def lure_evidence(until: str | None = None) -> dict[str, dict]:
             title = r.get("title") if isinstance(r.get("title"), str) else ""
             text = (title + " " + visible_text(html)).lower()
             reg = registrable(r["domain"])
-            cur = out.setdefault(reg, {"inputs": 0, "apk": 0, "terms": set()})
+            cur = out.setdefault(reg, {"inputs": 0, "apk": 0, "terms": set(), "textlen": 0,
+                                       "shell": 0, "impersonates": 0})
+            vis = visible_text(html)
+            if len(vis.strip()) >= cur["textlen"]:
+                cur["textlen"] = len(vis.strip())
+                cur["shell"] = int(bool(_SHELL.search(vis)))
+            cur["impersonates"] = max(cur["impersonates"], int(
+                mixed_script(title)
+                or (bool(_GOV_PORTAL.search(title + " " + vis[:500])) and not reg.endswith(".gov.vn"))))
             cur["inputs"] = max(cur["inputs"], visible_inputs(html))
             cur["apk"] = max(cur["apk"], int(bool(re.search(r"\.apk\b", html, re.I))))
             cur["terms"] |= {t for t in LURE_TERMS if t in text}
@@ -502,11 +531,15 @@ def lure_evidence(until: str | None = None) -> dict[str, dict]:
 
 
 def load_lure_map(path: str = LURE_MAP) -> dict[str, bool] | None:
-    """registrable domain -> whether a stored page asks for something. None if the file is absent."""
+    """registrable domain -> True unless its stored page showed itself in full (JUDGEABLE_CHARS of
+    visible text, not a shell), asked for nothing and impersonated nothing (Amendment 6). True
+    means "Vietnamese text may admit"; False means "vietnamese_content_only". None if absent."""
     if not os.path.exists(path):
         return None
     df = pd.read_csv(path, keep_default_na=False)
-    return {r["registered_domain"]: bool(int(r["solicits"])) for _, r in df.iterrows()}
+    return {r["registered_domain"]: not (int(r["judgeable"]) and not int(r["solicits"])
+                                         and not int(r["impersonates"]))
+            for _, r in df.iterrows()}
 
 
 def load_gambling_map(path: str = GAMBLING_MAP) -> dict[str, bool] | None:
@@ -645,8 +678,8 @@ def audit(domains: list[str], use_content: bool = False,
             verdict = "credential_form"
         elif pw:
             verdict = "credential_form_only"
-        # Vietnamese text alone admits only when a stored page also asks for something (inputs,
-        # an app package, or LURE_TERMS); otherwise removed under its own verdict, countable.
+        # Vietnamese text alone does not admit a page that showed itself in full and asked for
+        # nothing (inputs, an app package, LURE_TERMS) and impersonated nothing (Amendments 5, 6).
         elif vi and lure is not None and not lure.get(d, False):
             verdict = "vietnamese_content_only"
         elif vi:
@@ -752,11 +785,15 @@ def main() -> int:
         ev = lure_evidence(args.until)
         rows = [{"registered_domain": k,
                  "solicits": int(bool(v["inputs"] or v["apk"] or v["terms"])),
-                 "inputs": v["inputs"], "apk": v["apk"], "terms": "|".join(sorted(v["terms"]))}
+                 "judgeable": int(v["textlen"] >= JUDGEABLE_CHARS and not v["shell"]),
+                 "impersonates": v["impersonates"],
+                 "inputs": v["inputs"], "apk": v["apk"], "textlen": v["textlen"],
+                 "shell": v["shell"], "terms": "|".join(sorted(v["terms"]))}
                 for k, v in sorted(ev.items())]
         pd.DataFrame(rows).to_csv(args.export_lure, index=False)
         print(f"[+] {args.export_lure} ({len(rows)} domains with a stored page, "
-              f"{sum(r['solicits'] for r in rows)} asking for something)")
+              f"{sum(r['solicits'] for r in rows)} asking for something, "
+              f"{sum(r['judgeable'] for r in rows)} judgeable)")
         return 0
 
     ipmap: dict[str, frozenset[str]] = {}

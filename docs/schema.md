@@ -124,10 +124,12 @@ collected; the columns hold dates and registrar names only.
 - `funnel.csv`: `stage, surviving, removed, note`; `accrual.csv`: `date, cumulative` admitted phishing
   registrable domains by detection day; both produced by `make_capture_funnel.py`.
 - `label_audit.csv`: `registered_domain, source, first_detected, verdict, stage_removed` and the evidence columns `in_tranco, in_allowlist, blocklists, renders_vietnamese, credential_form, vn_lexical` (no page content).
-- `lure_map.csv`: `registered_domain, solicits, inputs, apk, terms` for every candidate with a
-  stored page: whether it asks for something (visible non-search inputs, an Android package link,
-  credential/payment/identity terms). Since 2026-11-27 a page admitted on Vietnamese text alone
-  needs `solicits=1`, otherwise `vietnamese_content_only` (no page content).
+- `lure_map.csv`: `registered_domain, solicits, judgeable, impersonates, inputs, apk, textlen,
+  shell, terms` for every candidate with a stored page. `solicits`: visible non-search inputs, an
+  Android package link or credential/payment/identity terms; `judgeable`: at least 400 visible
+  characters and not a redirect or script shell; `impersonates`: a government-portal name off
+  `.gov.vn` or a mixed-script title. A page admitted on Vietnamese text alone becomes
+  `vietnamese_content_only` when `judgeable=1, solicits=0, impersonates=0` (no page content).
 - `gambling_map.csv`: `registered_domain, gambling, terms` for every candidate with a stored page
   or title: the flag the gate reads and the casino terms that set it (no page content).
 - `wildcard_probe.csv`: `suffix, probe_name, probed_on, resolver_host, answers, wildcards`.
