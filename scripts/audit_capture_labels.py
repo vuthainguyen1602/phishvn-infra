@@ -396,6 +396,62 @@ def content_evidence() -> dict[str, dict[str, bool]]:
     return out
 
 
+# Online-casino vocabulary. Vietnamese gambling sites take brand tokens into their names
+# (yy88vnpay.com, fun88vnpay.com, ...) and render Vietnamese, so before 2026-11-27 they entered
+# the phishing arm as `vietnamese_content`: 237 of the 655 domains of the 2026-11-25 build. A
+# casino is abuse, but not a page that impersonates a brand to take credentials. Any one term in
+# the title or the visible text marks the page; "hoàn trả" (rebate) and "nạp đầu" (first deposit)
+# are left out because loan and shopping-refund pages use them too. Checked by hand against every
+# page the list marked on that build and a sample of the rest.
+GAMBLING_TERMS = ("casino", "cá cược", "cá độ", "nhà cái", "nổ hũ", "game bài", "tài xỉu",
+                  "xóc đĩa", "baccarat", "bắn cá", "lô đề", "đá gà", "tỷ lệ kèo", "soi kèo", "poker",
+                  "rồng hổ", "thể thao ảo", "sòng bài", "slot game", "cược")
+GAMBLING_MAP = os.path.join("data", "interim", "gambling_map.csv")
+
+
+def gambling_terms(text: str) -> list[str]:
+    text = text.lower()
+    return [t for t in GAMBLING_TERMS if t in text]
+
+
+def gambling_evidence(until: str | None = None) -> dict[str, list[str]]:
+    """registrable domain -> gambling terms found in any stored page title or DOM.
+
+    Reads the urlscan_brands and vn_phishing_live detection logs (the two sources that store a
+    page). `until` (ISO date, exclusive) keeps only detections first recorded before it, so the
+    map can be rebuilt for a pinned build. Every domain with a readable page gets a row, empty
+    when nothing matched, so "looked and found nothing" stays apart from "never looked"."""
+    from vn_filter import visible_text
+
+    out: dict[str, list[str]] = {}
+    for path in (DETECTIONS, VPL_DETECTIONS):
+        try:
+            det = pd.read_csv(path, low_memory=False)
+        except OSError:
+            continue
+        for _, r in det.iterrows():
+            if until and str(r.get("first_detected", "")) >= until:
+                continue
+            doc = r.get("dom_file")
+            title = r.get("title") if isinstance(r.get("title"), str) else ""
+            text = title
+            if isinstance(doc, str) and os.path.exists(doc):
+                with open(doc, encoding="utf-8", errors="ignore") as f:
+                    text += " " + visible_text(f.read())
+            elif not title:
+                continue
+            reg = registrable(r["domain"])
+            out[reg] = sorted(set(out.get(reg, [])) | set(gambling_terms(text)))
+    return out
+
+
+def load_gambling_map(path: str = GAMBLING_MAP) -> dict[str, bool] | None:
+    if not os.path.exists(path):
+        return None
+    df = pd.read_csv(path, keep_default_na=False)
+    return {r["registered_domain"]: bool(int(r["gambling"])) for _, r in df.iterrows()}
+
+
 def load_content_map(path: str) -> dict[str, dict[str, bool]]:
     """Content evidence computed elsewhere: captures live on the Jetson, exclusion lists (Tranco
     especially) on the Mac -- running the whole audit on the Jetson disables every exclusion and
@@ -472,7 +528,8 @@ def audit(domains: list[str], use_content: bool = False,
           content_map: dict[str, bool] | None = None,
           ipmap: dict[str, frozenset[str]] | None = None,
           list_only: frozenset[str] = frozenset(),
-          own: dict[str, frozenset[str]] | None = None) -> pd.DataFrame:
+          own: dict[str, frozenset[str]] | None = None,
+          gambling: dict[str, bool] | None = None) -> pd.DataFrame:
     tranco, allow, blocks = load_tranco(), load_allowlists(), load_blocklists()
     if not tranco:
         print("[!] Tranco lists absent — reputation screening is incomplete; "
@@ -489,6 +546,7 @@ def audit(domains: list[str], use_content: bool = False,
         vi = None if ev is None else ev["renders_vietnamese"]
         pw = None if ev is None else ev["credential_form"]
         lex = is_vn_lexical(d)
+        gam = None if gambling is None else gambling.get(d, False)
         # The wildcard guard outranks the positive-evidence verdicts: `vn_lexical` reads only the NAME,
         # and a Vietnamese-rendering capture of a wildcard name predates what the row's infra fields
         # describe. `renders_vietnamese` still lands in the CSV, so past content evidence stays visible.
@@ -498,6 +556,10 @@ def audit(domains: list[str], use_content: bool = False,
             verdict = "reputation_screened"
         elif is_registry_wildcard(d, ipmap.get(d)):
             verdict = "registry_wildcard"
+        # Above the feed match on purpose: a casino is not phishing whoever lists it, and
+        # lists do list them. A named verdict so that what it removes stays countable.
+        elif gam:
+            verdict = "gambling_content"
         elif hits:
             verdict = "historical_feed_match"
         # Placed directly under the blocklist test, which is the point: corroboration still
@@ -531,6 +593,7 @@ def audit(domains: list[str], use_content: bool = False,
                      "renders_vietnamese": "" if vi is None else int(vi),
                      "credential_form": "" if pw is None else int(pw),
                      "vn_lexical": int(lex),
+                     "gambling": "" if gam is None else int(gam),
                      # Source-tier policy (v3): an admitted verdict carries the source's
                      # phishing label with the status of its evidence; a removed class carries
                      # no label. Reviewed overrides are applied by build_population, which is
@@ -583,6 +646,10 @@ def main() -> int:
     ap.add_argument("--export-content", metavar="PATH",
                     help="collector host: write the content map (domain,renders_vietnamese) and "
                          "exit, for --content-map on the analysis host")
+    ap.add_argument("--export-gambling", metavar="PATH",
+                    help="write the gambling map (domain,gambling,terms) from the stored pages and exit")
+    ap.add_argument("--until", metavar="DATE",
+                    help="with --export-gambling: only detections first recorded before DATE")
     ap.add_argument("--reprobe", action="store_true",
                     help="discard the stored probe/resolve caches and ask the network afresh "
                          "(same as PHISHVN_REPROBE=1); the new answers are written back")
@@ -600,6 +667,14 @@ def main() -> int:
                        "credential_form": int(v["credential_form"])}
                       for k, v in sorted(ev.items())]).to_csv(args.export_content, index=False)
         print(f"[+] {args.export_content} ({len(ev)} domains with a readable capture)")
+        return 0
+
+    if args.export_gambling:
+        ev = gambling_evidence(args.until)
+        pd.DataFrame([{"registered_domain": k, "gambling": int(bool(v)), "terms": "|".join(v)}
+                      for k, v in sorted(ev.items())]).to_csv(args.export_gambling, index=False)
+        print(f"[+] {args.export_gambling} ({len(ev)} domains with a page, "
+              f"{sum(1 for v in ev.values() if v)} gambling)")
         return 0
 
     ipmap: dict[str, frozenset[str]] = {}
@@ -638,11 +713,12 @@ def main() -> int:
     # directory does not exist and the run dies after every DNS probe it just spent.
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     res = audit([d for d in domains if d], use_content=args.content, content_map=cmap,
-                ipmap=ipmap, list_only=list_only, own=own)
+                ipmap=ipmap, list_only=list_only, own=own,
+                gambling=load_gambling_map())
     res.to_csv(OUT, index=False)
 
     order = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",
-             "vn_registry_gated", "list_only_source", "credential_form_only", "uncorroborated",
+             "vn_registry_gated", "list_only_source", "credential_form_only", "gambling_content", "uncorroborated",
              "no_capture", "reputation_screened", "hosted_subdomain", "registry_wildcard")
     n = len(res)
     print(f"[i] scope: {scope} -> {n} registrable domains\n")

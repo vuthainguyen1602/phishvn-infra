@@ -48,8 +48,10 @@ split.
 **`phish` means "Vietnamese-targeting abuse the gate admitted", not "credential phishing".** The
 phishing feeds are anti-fraud lists — ChongLuaDao is a *chống lừa đảo* project — so gambling,
 betting-stream, investment and adult sites sit in the positive class beside credential phishing.
-Only the `credential_form` verdict is direct evidence that a page asks for a credential. **There
-is no `scam` label in this corpus and the gate cannot produce one**; separating the two needs
+Only the `credential_form` verdict is direct evidence that a page asks for a credential. Since
+2026-11-27 the gate removes pages that use online-casino vocabulary (`gambling_content`, from
+`gambling_map.csv`); betting-stream, investment and adult sites are not screened. **There is no
+`scam` label in this corpus and the gate cannot produce one**; separating the rest needs
 page-level adjudication this collection does not perform.
 
 ## What is here

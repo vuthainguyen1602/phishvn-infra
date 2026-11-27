@@ -55,6 +55,7 @@ from genfile import write_generated
 from compphish_features import extract as lex_extract
 from audit_capture_labels import (HOSTED_SUFFIXES, audit, is_hosted_subdomain,
                              is_registry_wildcard, list_only_domains, load_content_map,
+                             load_gambling_map, GAMBLING_MAP,
                              own_lists, registrable)
 from outcome_gate import OUTCOME_LABELS, trusted_positive_population
 from label_policy import source_tier
@@ -203,6 +204,12 @@ def build_population() -> tuple[pd.DataFrame, dict]:
               f"`python scripts/audit_capture_labels.py --export-content {CONTENT_MAP}` and sync it.",
               file=sys.stderr)
 
+    gambling = load_gambling_map()
+    if gambling is None:
+        print(f"[!] {GAMBLING_MAP} absent — gambling pages are not screened out of the phishing arm. "
+              f"Build it with `python scripts/audit_capture_labels.py --export-gambling {GAMBLING_MAP}`.",
+              file=sys.stderr)
+
     # Capture-time addresses per registrable domain, unioned across attempts: a domain that ever
     # resolved beyond the wildcard is never mistaken for it, and builds avoid live re-resolution.
     ipmap: dict[str, frozenset] = {}
@@ -218,7 +225,7 @@ def build_population() -> tuple[pd.DataFrame, dict]:
     ph_live = ph_all[~_hist]
     audit_tab = audit(sorted(set(ph_live["registered_domain"])), content_map=content,
                       ipmap=ipmap, list_only=list_only_domains(ph_live),
-                      own=own_lists(ph_live))
+                      own=own_lists(ph_live), gambling=gambling)
     verdict = dict(audit_tab[["registered_domain", "verdict"]].itertuples(index=False, name=None))
     stage_removed: dict[str, str] = {}     # phishing candidates only: where each one left
     # Time-matching means "collected by the same watcher over the same period", not strict containment:

@@ -104,7 +104,9 @@ collected; the columns hold dates and registrar names only.
 > project, and gambling, betting-stream, investment and adult sites sit in its positive class
 > beside credential phishing. Of the gate's four verdicts, only `credential_form` is direct
 > evidence that a page asks for a credential; `content_confirmed` and `vn_lexical` establish
-> that the page addresses Vietnamese speakers, which a gambling site also does. **This corpus
+> that the page addresses Vietnamese speakers, which a gambling site also does. Since 2026-11-27 a
+> candidate whose stored page uses online-casino vocabulary is removed as `gambling_content`
+> (`gambling_map.csv`); betting-stream, investment and adult sites are not screened. **This corpus
 > ships no `scam` label and the gate cannot produce one** — separating the two needs page-level
 > adjudication this collection does not perform. Any reuse that depends on the distinction must
 > add it.
@@ -122,6 +124,8 @@ collected; the columns hold dates and registrar names only.
 - `funnel.csv`: `stage, surviving, removed, note`; `accrual.csv`: `date, cumulative` admitted phishing
   registrable domains by detection day; both produced by `make_capture_funnel.py`.
 - `label_audit.csv`: `registered_domain, source, first_detected, verdict, stage_removed` and the evidence columns `in_tranco, in_allowlist, blocklists, renders_vietnamese, credential_form, vn_lexical` (no page content).
+- `gambling_map.csv`: `registered_domain, gambling, terms` for every candidate with a stored page
+  or title: the flag the gate reads and the casino terms that set it (no page content).
 - `wildcard_probe.csv`: `suffix, probe_name, probed_on, resolver_host, answers, wildcards`.
 - `self_induced_hosts.csv`: `domain, first_detected, prepended_label`. Hostnames the urlscan
   brand channel recorded through a scan that another collector of this project had submitted with
