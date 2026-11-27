@@ -508,8 +508,16 @@ def audit(domains: list[str], use_content: bool = False,
         # A NAMED verdict for the same reason too: what this rule takes out has to stay countable.
         elif d in list_only and (pw or vi or lex):
             verdict = "list_only_source"
-        elif pw:
+        # A login form alone is not evidence of impersonating a Vietnamese brand: any site with a
+        # sign-in box has one. Up to 2026-11-25 this branch admitted on `pw` alone, and nine
+        # ordinary sites reached through a chance urlscan match (citymattress.com,
+        # thepioneerwoman.com, ...) entered the phishing arm that way. The form now admits only
+        # beside a Vietnamese signal, the page's language or the name; without one the candidate
+        # is removed under its own verdict, so what this rule takes out stays countable.
+        elif pw and (vi or lex):
             verdict = "credential_form"
+        elif pw:
+            verdict = "credential_form_only"
         elif vi:
             verdict = "vietnamese_content"
         elif lex:
@@ -634,8 +642,8 @@ def main() -> int:
     res.to_csv(OUT, index=False)
 
     order = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",
-             "vn_registry_gated", "list_only_source", "uncorroborated", "no_capture",
-             "reputation_screened", "hosted_subdomain", "registry_wildcard")
+             "vn_registry_gated", "list_only_source", "credential_form_only", "uncorroborated",
+             "no_capture", "reputation_screened", "hosted_subdomain", "registry_wildcard")
     n = len(res)
     print(f"[i] scope: {scope} -> {n} registrable domains\n")
     for verdict in order:
