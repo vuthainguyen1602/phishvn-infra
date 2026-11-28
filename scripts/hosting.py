@@ -37,8 +37,8 @@ HOSTED_SUFFIXES = ("pages.dev", "netlify.app", "vercel.app", "web.app", "firebas
                    "translate.goog",
                    # Added 2026-11-28 (FREEZE_PLAN.md Amendment 8): platforms found as registrable
                    # domains of report-feed rows by the CIRCL bronze check, and Blogger's country
-                   # domains seen in host_infra.csv.
-                   "b-cdn.net", "edgeone.app", "appdomain.cloud", "builder-preview.com",
+                   # domains seen in host_infra.csv. `edgeone.dev` (same provider) added the same day, Amendment 9.
+                   "b-cdn.net", "edgeone.app", "edgeone.dev", "appdomain.cloud", "builder-preview.com",
                    "5gbfree.com", "elementfx.com", "freewebhostmost.com", "code.blog",
                    "000webhostapp.com",
                    "blogspot.sn", "blogspot.bg", "blogspot.ie", "blogspot.com.eg", "blogspot.ca",
