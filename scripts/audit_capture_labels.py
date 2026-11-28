@@ -85,7 +85,17 @@ _EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), include_psl_private_domain
 HOSTED_SUFFIXES = ("pages.dev", "netlify.app", "vercel.app", "web.app", "firebaseapp.com",
                    "webflow.io", "weebly.com", "wixsite.com", "blogspot.com", "github.io",
                    "duckdns.org", "ddns.net", "r2.dev", "workers.dev", "glitch.me", "repl.co",
-                   "translate.goog")
+                   "translate.goog",
+                   # Added 2026-11-28 (FREEZE_PLAN.md Amendment 8): platforms found as registrable
+                   # domains of report-feed rows by the CIRCL bronze check, and Blogger's country
+                   # domains seen in host_infra.csv.
+                   "b-cdn.net", "edgeone.app", "appdomain.cloud", "builder-preview.com",
+                   "5gbfree.com", "elementfx.com", "freewebhostmost.com", "code.blog",
+                   "000webhostapp.com",
+                   "blogspot.sn", "blogspot.bg", "blogspot.ie", "blogspot.com.eg", "blogspot.ca",
+                   "blogspot.com.tr", "blogspot.co.il", "blogspot.in", "blogspot.lt",
+                   "blogspot.com.uy", "blogspot.com.mt", "blogspot.be", "blogspot.com.ee",
+                   "blogspot.co.ke")
 
 
 # LEXICAL subset of vn_filter.VN_TOKENS: Vietnamese common nouns/verbs only, every brand name
@@ -220,7 +230,10 @@ def is_vn_lexical(domain: str) -> bool:
 
 
 def is_hosted_subdomain(domain: str) -> bool:
-    return any(domain.endswith("." + s) for s in HOSTED_SUFFIXES)
+    # `domain == s` since Amendment 8: on a platform outside the PSL's private section every tenant
+    # rolls up to the platform's own name as its registrable domain (vcbnxbmn.b-cdn.net -> b-cdn.net),
+    # so the suffix test alone never fired for the unit the gate audits.
+    return any(domain == s or domain.endswith("." + s) for s in HOSTED_SUFFIXES)
 
 
 # VNNIC gates `.vn` behind legal-entity or citizen documentation, which inverts the base rate for

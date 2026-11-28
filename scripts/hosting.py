@@ -34,7 +34,17 @@ import tldextract
 HOSTED_SUFFIXES = ("pages.dev", "netlify.app", "vercel.app", "web.app", "firebaseapp.com",
                    "webflow.io", "weebly.com", "wixsite.com", "blogspot.com", "github.io",
                    "duckdns.org", "ddns.net", "r2.dev", "workers.dev", "glitch.me", "repl.co",
-                   "translate.goog")
+                   "translate.goog",
+                   # Added 2026-11-28 (FREEZE_PLAN.md Amendment 8): platforms found as registrable
+                   # domains of report-feed rows by the CIRCL bronze check, and Blogger's country
+                   # domains seen in host_infra.csv.
+                   "b-cdn.net", "edgeone.app", "appdomain.cloud", "builder-preview.com",
+                   "5gbfree.com", "elementfx.com", "freewebhostmost.com", "code.blog",
+                   "000webhostapp.com",
+                   "blogspot.sn", "blogspot.bg", "blogspot.ie", "blogspot.com.eg", "blogspot.ca",
+                   "blogspot.com.tr", "blogspot.co.il", "blogspot.in", "blogspot.lt",
+                   "blogspot.com.uy", "blogspot.com.mt", "blogspot.be", "blogspot.com.ee",
+                   "blogspot.co.ke")
 
 # The fields that describe whoever owns the apex rather than whoever put the page there. Page-level
 # evidence is deliberately absent from this list.
@@ -50,7 +60,7 @@ _ICANN = tldextract.TLDExtract(suffix_list_urls=(), include_psl_private_domains=
 
 def curated_apex(host):
     for suffix in HOSTED_SUFFIXES:
-        if host.endswith("." + suffix):
+        if host == suffix or host.endswith("." + suffix):
             return suffix
     return ""
 
@@ -66,7 +76,9 @@ def classify(host):
     private_rd = f"{private.domain}.{private.suffix}"
     icann_rd = f"{icann.domain}.{icann.suffix}"
     by_psl = private_rd != icann_rd
-    by_curated = any(name.endswith("." + s) for s in HOSTED_SUFFIXES)
+    # The platform's own name counts too (Amendment 8): off the PSL's private section, a tenant's
+    # registrable domain is the platform's name.
+    by_curated = any(name == s or name.endswith("." + s) for s in HOSTED_SUFFIXES)
     if by_psl or by_curated:
         rule = "+".join((["psl"] if by_psl else []) + (["curated"] if by_curated else []))
         return "platform_hosted", rule, icann_rd if by_psl else curated_apex(name)
