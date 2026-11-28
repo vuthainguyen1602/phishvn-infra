@@ -627,6 +627,30 @@ def corroborating_lists(d: str, blocks: dict[str, set[str]],
     return [name for name, s in blocks.items() if d in s and name not in mine]
 
 
+# Amendment 10 (2026-11-28). urlscan_brands also searches page titles for generic words. A hit on
+# `title:bank` names no brand: "ngân hàng" titles every Vietnamese page about banks (question banks,
+# job boards, branch finders, bank-API resellers, fake-receipt generators). Of the 56 admitted
+# domains it alone had found on 2026-11-28, about 48 were none of phishing by their titles. A domain
+# that only such a query found, and no other source reported, is not admitted on its page's
+# language, form or name; a blocklist still admits it (the test sits below the feed match).
+GENERIC_TITLE_QUERIES = frozenset({"title:bank"})
+URLSCAN_DETECTIONS = os.path.join("data", "raw", "urlscan_brands", "detections.csv")
+
+
+def generic_query_domains(ph: pd.DataFrame, detections: str = URLSCAN_DETECTIONS) -> frozenset[str]:
+    """Registered domains whose every urlscan_brands query was generic and that no other source
+    reported. `ph` needs `registered_domain` and `source`. A domain with no ledger row is not
+    counted: its query is unknown, not generic."""
+    if not os.path.exists(detections):
+        return frozenset()
+    det = pd.read_csv(detections, dtype=str, usecols=["domain", "brand"]).fillna("")
+    det["rd"] = det["domain"].map(registrable)
+    queries = det.groupby("rd")["brand"].agg(set)
+    generic = {d for d, q in queries.items() if q and q <= GENERIC_TITLE_QUERIES}
+    other = set(ph.loc[ph["source"] != "urlscan_brands", "registered_domain"])
+    return frozenset(generic - other)
+
+
 def list_only_domains(ph: pd.DataFrame) -> frozenset[str]:
     """Registered domains that ONLY a list-only source reported. `ph` needs `registered_domain`
     and `source`; a domain another source also reported keeps the ordinary rules."""
@@ -640,7 +664,8 @@ def audit(domains: list[str], use_content: bool = False,
           list_only: frozenset[str] = frozenset(),
           own: dict[str, frozenset[str]] | None = None,
           gambling: dict[str, bool] | None = None,
-          lure: dict[str, bool] | None = None) -> pd.DataFrame:
+          lure: dict[str, bool] | None = None,
+          generic: frozenset[str] = frozenset()) -> pd.DataFrame:
     tranco, allow, blocks = load_tranco(), load_allowlists(), load_blocklists()
     if not tranco:
         print("[!] Tranco lists absent — reputation screening is incomplete; "
@@ -681,6 +706,10 @@ def audit(domains: list[str], use_content: bool = False,
         # A NAMED verdict for the same reason too: what this rule takes out has to stay countable.
         elif d in list_only and (pw or vi or lex):
             verdict = "list_only_source"
+        # Same shape as the line above, for a generic title query (Amendment 10): a named verdict,
+        # so that what it removes stays countable.
+        elif d in generic and (pw or vi or lex):
+            verdict = "generic_title_query"
         # A login form alone is not evidence of impersonating a Vietnamese brand: any site with a
         # sign-in box has one. Up to 2026-11-25 this branch admitted on `pw` alone, and nine
         # ordinary sites reached through a chance urlscan match (citymattress.com,

@@ -74,6 +74,12 @@ The gate also reads which source reported a domain, for one purpose: a domain th
 reason and the count are in `label_policy_v3.md`. The source is the `source` column of
 `host_infra.csv`, so the rule can be re-applied from the deposit alone.
 
+Since 2026-11-28 (FREEZE_PLAN Amendment 10) the gate also reads which urlscan query found a
+domain: a domain that only the generic title query `title:bank` found, and no other source
+reported, is admitted on an independent list match and on nothing else (`GENERIC_TITLE_QUERIES`;
+removal verdict `generic_title_query`). The query sits in the collector's urlscan ledger, which is
+not deposited; `label_audit.csv` records the verdict for every candidate it applied to.
+
 ## What this means for a reader
 
 The deposited files reproduce the capture log, the conditioned population's schema, the funnel and

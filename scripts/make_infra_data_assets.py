@@ -77,7 +77,7 @@ VN_SUPP_CSV = os.path.join(ROOT, "data", "raw", "ct_benign_vn", "detections.csv"
 P1_URL_CSV = os.path.join(PROC, "dataset_url.csv")
 VN_SUPP_START = "2026-08-21"   # the amendment that registered the .vn supplement (PREREG)
 VERDICTS = ("historical_feed_match", "credential_form", "vietnamese_content", "vn_lexical",
-            "vn_registry_gated", "list_only_source", "credential_form_only", "gambling_content",
+            "vn_registry_gated", "list_only_source", "generic_title_query", "credential_form_only", "gambling_content",
             "vietnamese_content_only", "uncorroborated",
             "no_capture",
             "reputation_screened", "hosted_subdomain", "registry_wildcard")

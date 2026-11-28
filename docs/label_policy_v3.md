@@ -13,7 +13,7 @@ for every row had left every deposited row `label=unknown`; v2 stays archived fo
 | `source_reported` | phishing arm, verdict `vn_lexical`; every benign row | the feed or brand-query assertion alone; for benign rows the sampler's or the registry's assertion | `phishing` / `benign` | 1 |
 | `reviewed` | rows adjudicated in the validation sample | two blinded annotators + adjudication; the verdict replaces the source's | adjudicated, or `unknown` when `unsure` | 1, or 0 when `unsure` |
 | `conflict` | `label_audit.csv` only | a feed report coexists with a Tranco/allow-list hit; never admitted | `unknown` | 0 |
-| (empty) | `label_audit.csv` only | a removed class (`registry_wildcard`, `hosted_subdomain`, `reputation_screened`, `no_capture`, `uncorroborated`, `vn_registry_gated`, `list_only_source`) | `unknown` | 0 |
+| (empty) | `label_audit.csv` only | a removed class (`registry_wildcard`, `hosted_subdomain`, `reputation_screened`, `no_capture`, `uncorroborated`, `vn_registry_gated`, `list_only_source`, `generic_title_query`) | `unknown` | 0 |
 
 **Gate amendment, 2026-09-19: a certificate-only report needs a list.** The status table above
 is unchanged; what changed is which verdicts the gate will give a domain that ONLY
