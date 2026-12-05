@@ -44,7 +44,12 @@ HOSTED_SUFFIXES = ("pages.dev", "netlify.app", "vercel.app", "web.app", "firebas
                    "blogspot.sn", "blogspot.bg", "blogspot.ie", "blogspot.com.eg", "blogspot.ca",
                    "blogspot.com.tr", "blogspot.co.il", "blogspot.in", "blogspot.lt",
                    "blogspot.com.uy", "blogspot.com.mt", "blogspot.be", "blogspot.com.ee",
-                   "blogspot.co.ke")
+                   "blogspot.co.ke",
+                   # Added 2026-12-05 (FREEZE_PLAN.md Amendment 13): site builders and hosts whose tenants
+                   # appeared as subdomains in vn_phishing_live, found by a review of feed hosts that looked
+                   # like compromised sites. The last three are Vietnamese site builders.
+                   "godaddysites.com", "mybluehost.me", "temporary.site", "usrfiles.com", "ubpages.com",
+                   "agilecrm.com", "arweave.io.vn", "webstore.vn", "webmau.vn", "shopweb.com.vn")
 
 # The fields that describe whoever owns the apex rather than whoever put the page there. Page-level
 # evidence is deliberately absent from this list.
