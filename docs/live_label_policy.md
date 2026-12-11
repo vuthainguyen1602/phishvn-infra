@@ -15,6 +15,9 @@ The inherited live community/mixed-feed labels are phishing/bronze; the certifie
 registry cohort is benign/gold. These are source-derived labels, not independent
 verification. Unknown CT/brand-query candidates may acquire a source label only
 from an exact-host report within these own ledgers. Conflicts remain unknown.
+From 11 December 2026, a `vn_phishing_live` row listed by malware feeds only (URLhaus;
+`feed_kind` = `malware`) is labelled `malware`, not phishing. Those observations are resolved but
+not binary: they stay in `observations.csv` and enter neither `labelled.csv` nor `review_queue.csv`.
 No parent/sibling or URL-to-whole-host expansion is performed.
 
 Outputs live under `data/processed/live_labels/`: all `observations.csv`, binary

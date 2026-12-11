@@ -22,16 +22,21 @@ try:
 except ImportError:
     ROOT = os.path.dirname(_HERE)
 from label_policy import observable
+from fetch_phishing_feeds import feed_kind
 from psl import registered_domain
 from hosting import classify as classify_hosting, infra_scope, PROVIDER_OWNED
 
 ROOT = Path(ROOT)
-VERSION = 'live-source-tiers-2026-09-09'
+VERSION = 'live-source-tiers-2026-12-11'
 RAW = 'data/raw/host_infra/host_infra.csv'
 # Only detection ledgers belonging to this same live collection.
 SOURCES = {'chongluadao_live': ('phishing', 'bronze'),
            'vn_phishing_live': ('phishing', 'bronze'),
            'tinnhiem_benign': ('benign', 'gold')}
+# vn_phishing_live also takes URLhaus, a malware-distribution feed. A row listed by malware feeds
+# only (`feed_kind` == 'malware', fetch_phishing_feeds.FEED_KIND) is labelled `malware`, not
+# phishing; a row any phishing feed listed keeps the source label. From 2026-12-11.
+MALWARE_KIND_SOURCES = {'vn_phishing_live'}
 OUT = ROOT / 'data/processed/live_labels'
 
 FREE_HOSTING_SUFFIXES = {
@@ -192,9 +197,24 @@ def hosting_fields(host):
             'provider_owned_fields': ';'.join(PROVIDER_OWNED) if scope == 'provider' else ''}
 
 
+def row_label(source, row):
+    """Label one ledger row: the source's label, or `malware` for a malware-feed-only row."""
+    label, tier = SOURCES[source]
+    if source in MALWARE_KIND_SOURCES:
+        kind = row.get('feed_kind') or feed_kind(row.get('sources', ''))
+        if kind == 'malware':
+            return 'malware', tier
+    return label, tier
+
+
 def decision(source, host, reports):
     labels = {r['label'] for r in reports}
     inherited, tier = SOURCES.get(source, ('unknown', 'unverified'))
+    # A capture from a ledger inherits what that ledger's own rows for the host say (malware or
+    # the source label), not the source label blindly.
+    own = {r['label'] for r in reports if r.get('source') == source}
+    if inherited != 'unknown' and len(own) == 1:
+        inherited = next(iter(own))
     if inherited != 'unknown':
         labels.add(inherited)
     if not host:
@@ -247,8 +267,9 @@ def main():
             host, _ = observable(row.get('domain', ''))
             if not host:
                 continue
+            row_lab, row_tier = row_label(source, row)
             ev = dict(evidence_id=hashlib.sha256(f"{meta['sha256']}:{number}".encode()).hexdigest(),
-                      hostname=host, source=source, label=label, tier=tier,
+                      hostname=host, source=source, label=row_lab, tier=row_tier,
                       reported_at=row.get('first_detected') or row.get('first_captured', ''),
                       source_path=relative, source_row=number, source_sha256=meta['sha256'])
             evidence.append(ev)
@@ -289,7 +310,8 @@ def main():
     fields = list(output[0])
     write(OUT / 'observations.csv', output, fields)
     write(OUT / 'labelled.csv', [r for r in output if r['binary_label_usable']], fields)
-    unresolved = [r for r in output if not r['binary_label_usable']]
+    # Malware-labelled rows are resolved (not phishing, not benign): kept in observations.csv only.
+    unresolved = [r for r in output if not r['binary_label_usable'] and r['label'] != 'malware']
     write(OUT / 'review_queue.csv', unresolved, fields)
     review_candidates = sorted(unresolved, key=lambda r: (-int(r['candidate_risk_score']), r['source'], r['hostname_key']))
     for rank, row in enumerate(review_candidates, 1):
