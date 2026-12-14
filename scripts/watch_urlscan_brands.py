@@ -369,7 +369,15 @@ def load_official() -> set[str]:
                 # Wikidata; all three sit on one Cloudflare name-server pair (clark/rachel), were
                 # registered at Mat Bao in 2015-2016 and title themselves as the malls; the .com.vn
                 # twin of the Binh Duong Canary site is registered to RCT Systems Japan (2014)
-                "aeonmall-vietnam.com", "aeonmall-binhtan-en.com", "aeonmall-binhduongcanary-en.com"}
+                "aeonmall-vietnam.com", "aeonmall-binhtan-en.com", "aeonmall-binhduongcanary-en.com",
+                # the brand-registrant check of 2026-12-14 (00:30 UTC), confirmed by the author the
+                # same day: VNPT as registrant (2025-01-03, Mat Bao, NS ns1/ns2.matbao.com, not those
+                # of vnpt-money.vn), hosts on VNPT's AS135905; an "HPlus CMS" login
+                "hiplay.vn",
+                # the brand-registrant check of 2026-12-14 (06:30 UTC), confirmed by the author the
+                # same day: VNPT VinaPhone Corporation as registrant (2026-09-04, GMO-Z.com RUNSYSTEM),
+                # NS match per the registrar check, behind Cloudflare; a login page
+                "khdn-vinaphone.vn"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):
