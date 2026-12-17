@@ -377,7 +377,12 @@ def load_official() -> set[str]:
                 # the brand-registrant check of 2026-12-14 (06:30 UTC), confirmed by the author the
                 # same day: VNPT VinaPhone Corporation as registrant (2026-09-04, GMO-Z.com RUNSYSTEM),
                 # NS match per the registrar check, behind Cloudflare; a login page
-                "khdn-vinaphone.vn"}
+                "khdn-vinaphone.vn",
+                # the brand-registrant check of 2026-12-17 (12:30 UTC), confirmed by the author the
+                # same day: VietinBank's leasing subsidiary as registrant (2022-05-12, iNET), NS match
+                # per the registrar check (ns*.viettelidc.com.vn), hosted on Hostinger (AS47583);
+                # titled "Cho thuê tài chính | VietinBank Leasing"
+                "vietinbankleasing.vn"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):
