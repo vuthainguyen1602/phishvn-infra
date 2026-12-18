@@ -19,6 +19,17 @@ From 11 December 2026, a `vn_phishing_live` row listed by malware feeds only (UR
 `feed_kind` = `malware`) is labelled `malware`, not phishing. Those observations are resolved but
 not binary: they stay in `observations.csv` and enter neither `labelled.csv` nor `review_queue.csv`.
 No parent/sibling or URL-to-whole-host expansion is performed.
+From 18 December 2026 every observation also carries `vn_target`, `vn_target_category` and
+`vn_target_basis`, copied from the author's review of the phishing ledgers
+(`data/raw/vn_phishing_live/vn_target_review.csv`; `vn_phishing_live` and `chongluadao_live`):
+`yes` (page content seen and confirmed by hand to target Vietnamese users), `likely` (a Vietnamese
+scam page read by rule, or a Vietnamese lure name with no content left), `no` (foreign brand or
+market, global lure, hacked site serving a foreign kit, gambling, benign), `unknown`; the basis
+column says which (`hand_review_content`, `content_rule`, `name_pattern`, `cluster_language`,
+`feed_quarantine`); `unreviewed` for hosts the review has not
+seen and `not_applicable` for benign rows. The column never changes a label and never drops a row:
+it lets an analysis restrict "phishing aimed at Vietnamese users" to `yes` (or `yes` + `likely`,
+reported as name-based) and says which it did. `summary.json` counts it for phishing rows.
 
 Outputs live under `data/processed/live_labels/`: all `observations.csv`, binary
 source-labelled `labelled.csv`, unresolved `review_queue.csv`, risk-ranked

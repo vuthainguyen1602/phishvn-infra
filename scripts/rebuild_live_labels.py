@@ -27,7 +27,7 @@ from psl import registered_domain
 from hosting import classify as classify_hosting, infra_scope, PROVIDER_OWNED
 
 ROOT = Path(ROOT)
-VERSION = 'live-source-tiers-2026-12-11'
+VERSION = 'live-source-tiers-2026-12-18'
 RAW = 'data/raw/host_infra/host_infra.csv'
 # Only detection ledgers belonging to this same live collection.
 SOURCES = {'chongluadao_live': ('phishing', 'bronze'),
@@ -38,6 +38,12 @@ SOURCES = {'chongluadao_live': ('phishing', 'bronze'),
 # phishing; a row any phishing feed listed keeps the source label. From 2026-12-11.
 MALWARE_KIND_SOURCES = {'vn_phishing_live'}
 OUT = ROOT / 'data/processed/live_labels'
+# Hand and name review of the vn_phishing_live feed (2026-12-18): does the host target Vietnamese
+# users? yes (content seen and confirmed by hand), likely (name only), no (foreign brand or market,
+# global lure, hacked site serving a foreign kit, benign), unknown. A column beside the label, never
+# a filter and never a label change: every source label and every row stays as it was.
+VN_TARGET = 'data/raw/vn_phishing_live/vn_target_review.csv'
+VN_TARGET_VALUES = {'yes', 'likely', 'no', 'unknown'}
 
 FREE_HOSTING_SUFFIXES = {
     'pages.dev', 'workers.dev', 'netlify.app', 'vercel.app', 'web.app', 'firebaseapp.com',
@@ -197,6 +203,31 @@ def hosting_fields(host):
             'provider_owned_fields': ';'.join(PROVIDER_OWNED) if scope == 'provider' else ''}
 
 
+def load_vn_target(path):
+    """Hostname -> (vn_target, category, basis) from the review file, plus its manifest entry."""
+    if not path.exists():
+        return {}, {'available': False}
+    rows, meta = snapshot(path)
+    review = {}
+    for row in rows:
+        host, _ = observable(row.get('domain', ''))
+        value = row.get('vn_target', '')
+        if host and value in VN_TARGET_VALUES:
+            review[host] = (value, row.get('category', ''), row.get('basis', ''))
+    meta['purpose'] = 'vn_target_column_only_not_label_evidence'
+    return review, meta
+
+
+def vn_target_fields(host, label, review):
+    """The review's answer for this host; hosts the review never saw are `unreviewed`, benign
+    rows `not_applicable`."""
+    if host in review:
+        value, category, basis = review[host]
+        return {'vn_target': value, 'vn_target_category': category, 'vn_target_basis': basis}
+    return {'vn_target': 'not_applicable' if label == 'benign' else 'unreviewed',
+            'vn_target_category': '', 'vn_target_basis': ''}
+
+
 def row_label(source, row):
     """Label one ledger row: the source's label, or `malware` for a malware-feed-only row."""
     label, tier = SOURCES[source]
@@ -246,6 +277,8 @@ def main():
     manifest = {RAW: raw_meta}
     content_path = ROOT / 'data/processed/live_content/latest.json'
     official_domains = load_official_domains()
+    vn_review, vn_meta = load_vn_target(ROOT / VN_TARGET)
+    manifest[VN_TARGET] = vn_meta
     content = {}
     if content_path.exists():
         content_bytes = content_path.read_bytes()
@@ -304,7 +337,8 @@ def main():
                    candidate_review_priority=risk_priority,
                    candidate_risk_reasons=risk_reasons,
                    impersonation_sector=sectors,
-                   brand_token_hits=hits)
+                   brand_token_hits=hits,
+                   **vn_target_fields(host, label, vn_review))
         output.append(row)
     OUT.mkdir(parents=True, exist_ok=True)
     fields = list(output[0])
@@ -327,6 +361,8 @@ def main():
         content_status_observations=dict(Counter(r['content_status'] for r in output)),
         candidate_risk_levels=dict(Counter(r['candidate_risk_level'] for r in output if r['label'] == 'unknown')),
         candidate_review_priorities=dict(Counter(r['candidate_review_priority'] for r in output if r['label'] == 'unknown')),
+        vn_target_phishing_observations=dict(Counter(r['vn_target'] for r in output if r['label'] == 'phishing')),
+        vn_target_phishing_hosts=dict(Counter(v for v in {r['hostname_key']: r['vn_target'] for r in output if r['label'] == 'phishing'}.values())),
         impersonation_sectors=dict(Counter(sector for r in output if r['label'] == 'unknown' for sector in r['impersonation_sector'].split(';') if sector)),
         note='Counts are observations, not unique domains. All binary labels are source-derived; candidate risk fields are triage signals only, not labels.',
         code_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
