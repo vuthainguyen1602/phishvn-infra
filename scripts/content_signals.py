@@ -16,7 +16,8 @@ from psl import registered_domain
 # domain matched 'hieu', 'mail', 'data', 'hdnd'; the 'Đã thông báo Bộ Công Thương' footer badge
 # and share/login icons named brands on ordinary shops; 131 pages of trusted domains themselves
 # were flagged for naming another agency. Each of those is a rule below.
-VERSION = 'content-triage-v2'
+# v2.1 (2026-12-18): adds brand_registry_extra.csv (Garena and licensed lenders, WHOIS-checked).
+VERSION = 'content-triage-v2.1'
 
 # Label words that are ordinary words, not names, when they are a trusted domain's registrable label.
 GENERIC_LABELS = {'www', 'com', 'net', 'org', 'gov', 'edu', 'vn', 'dichvucong', 'portal', 'online', 'shop',
@@ -46,8 +47,28 @@ def same_site(value, domain):
     return bool(value and domain) and (value == domain or value.endswith('.' + domain))
 
 
-def registry(path, data=None):
-    """Build identity references from this collection's trusted-domain ledger only."""
+# Brands the trusted-domain ledger lacks or names badly (Garena, licensed lenders), each with the
+# WHOIS evidence for its domains. Kept apart from the ledger, which is also the gold benign stratum.
+EXTRA_REGISTRY = os.path.join(_HERE, 'brand_registry_extra.csv')
+
+
+def extra_records(path=EXTRA_REGISTRY):
+    """Hand-checked brands: explicit domains and aliases, no label rule."""
+    if not path or not os.path.exists(path):
+        return []
+    out = []
+    with open(path, encoding='utf-8', newline='') as f:
+        for row in csv.DictReader(f):
+            domains = [host(d) for d in row['domains'].split(';') if host(d)]
+            aliases = sorted({fold(a.strip()) for a in row['aliases'].split(';') if a.strip()})
+            if domains and aliases:
+                out.append({'name': row['brand'], 'domains': domains, 'aliases': aliases})
+    return out
+
+
+def registry(path, data=None, extra=EXTRA_REGISTRY):
+    """Build identity references from this collection's trusted-domain ledger plus the hand-checked
+    extra brands (extra=None leaves them out)."""
     records = {}
     data = path.read_bytes() if data is None else data
     for row in csv.DictReader(io.StringIO(data.decode('utf-8-sig'), newline='')):
@@ -71,7 +92,7 @@ def registry(path, data=None):
         if domain == 'bocongan.gov.vn':
             aliases.add('bo cong an')
         records[domain] = {'name': name, 'domains': [domain], 'aliases': sorted(aliases)}
-    return list(records.values())
+    return list(records.values()) + extra_records(extra)
 
 
 def mentions(text, alias, folded=False):

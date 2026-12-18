@@ -24,7 +24,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from content_signals import analyze, registry, host, VERSION
+from content_signals import analyze, registry, host, VERSION, EXTRA_REGISTRY
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'data/processed/live_content'
@@ -299,6 +299,8 @@ def main():
     reference = ROOT / 'data/raw/tinnhiem_benign/detections.csv'
     reference_bytes = reference.read_bytes()
     brands = registry(reference, reference_bytes)
+    extra_sha = (hashlib.sha256(Path(EXTRA_REGISTRY).read_bytes()).hexdigest()
+                 if Path(EXTRA_REGISTRY).exists() else '')
     code_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                    for p in Path(__file__).parent.glob('*.py')}
     state_path = OUT / 'latest.json'
@@ -321,6 +323,7 @@ def main():
             'analysis':analysis,'source':row.get('source'),'scope':'current_root_page_only',
             'registry_path':str(reference.relative_to(ROOT)),
             'registry_sha256':hashlib.sha256(reference_bytes).hexdigest(),
+            'extra_registry_sha256':extra_sha,
             'container_image_id':image_id, 'code_sha256':code_hashes,
             'isolation':'docker_network_none_public_ip_pinned_get_broker',
             'limitations':['No interactions, POST requests, cookies, or login flow traversal.',
