@@ -30,6 +30,15 @@ column says which (`hand_review_content`, `content_rule_hand_checked`, `name_pat
 seen and `not_applicable` for benign rows. The column never changes a label and never drops a row:
 it lets an analysis restrict "phishing aimed at Vietnamese users" to `yes` (or `yes` + `likely`,
 reported as name-based) and says which it did. `summary.json` counts it for phishing rows.
+From 19 December 2026 the same review adds `brand_intent`, a reference-based reading kept apart from
+`vn_target`: does the page present itself as, or as acting for, a named brand on a domain that brand
+does not own (the brand-intention and domain-mismatch test of Phishpedia-style detectors)? It does not
+ask whether the page steals anything. Values: `yes_content` (page content read by hand claims such a
+brand), `no_content` (read, claims no other brand), `name_only` (a brand token in the hostname, no
+content read), `unclear` (read, but the category mixes brand pages with brandless ones), `unknown`;
+`unreviewed` and `not_applicable` as for `vn_target`. A brand-misusing agent or SEO site is
+`yes_content` with `vn_target` `unknown`, which is the gap between a reference-based detector's
+positive and a confirmed lure. It never changes a label; `summary.json` counts it for phishing hosts.
 
 Outputs live under `data/processed/live_labels/`: all `observations.csv`, binary
 source-labelled `labelled.csv`, unresolved `review_queue.csv`, risk-ranked

@@ -44,6 +44,7 @@ OUT = ROOT / 'data/processed/live_labels'
 # a filter and never a label change: every source label and every row stays as it was.
 VN_TARGET = 'data/raw/vn_phishing_live/vn_target_review.csv'
 VN_TARGET_VALUES = {'yes', 'likely', 'no', 'unknown'}
+BRAND_INTENT_VALUES = {'yes_content', 'no_content', 'name_only', 'unclear', 'unknown'}
 
 FREE_HOSTING_SUFFIXES = {
     'pages.dev', 'workers.dev', 'netlify.app', 'vercel.app', 'web.app', 'firebaseapp.com',
@@ -204,7 +205,8 @@ def hosting_fields(host):
 
 
 def load_vn_target(path):
-    """Hostname -> (vn_target, category, basis) from the review file, plus its manifest entry."""
+    """Hostname -> (vn_target, category, basis, brand_intent) from the review file, plus its
+    manifest entry. A file without the brand_intent column (before 2026-12-19) reads as ''."""
     if not path.exists():
         return {}, {'available': False}
     rows, meta = snapshot(path)
@@ -213,19 +215,24 @@ def load_vn_target(path):
         host, _ = observable(row.get('domain', ''))
         value = row.get('vn_target', '')
         if host and value in VN_TARGET_VALUES:
-            review[host] = (value, row.get('category', ''), row.get('basis', ''))
+            intent = row.get('brand_intent', '')
+            review[host] = (value, row.get('category', ''), row.get('basis', ''),
+                            intent if intent in BRAND_INTENT_VALUES else '')
     meta['purpose'] = 'vn_target_column_only_not_label_evidence'
     return review, meta
 
 
 def vn_target_fields(host, label, review):
     """The review's answer for this host; hosts the review never saw are `unreviewed`, benign
-    rows `not_applicable`."""
+    rows `not_applicable`. `brand_intent` is the reference-based reading (does the page claim a
+    brand it is not on), kept apart from `vn_target`; neither changes a label."""
     if host in review:
-        value, category, basis = review[host]
-        return {'vn_target': value, 'vn_target_category': category, 'vn_target_basis': basis}
-    return {'vn_target': 'not_applicable' if label == 'benign' else 'unreviewed',
-            'vn_target_category': '', 'vn_target_basis': ''}
+        value, category, basis, intent = review[host]
+        return {'vn_target': value, 'vn_target_category': category, 'vn_target_basis': basis,
+                'brand_intent': intent}
+    missing = 'not_applicable' if label == 'benign' else 'unreviewed'
+    return {'vn_target': missing, 'vn_target_category': '', 'vn_target_basis': '',
+            'brand_intent': missing}
 
 
 def row_label(source, row):
@@ -363,6 +370,7 @@ def main():
         candidate_review_priorities=dict(Counter(r['candidate_review_priority'] for r in output if r['label'] == 'unknown')),
         vn_target_phishing_observations=dict(Counter(r['vn_target'] for r in output if r['label'] == 'phishing')),
         vn_target_phishing_hosts=dict(Counter(v for v in {r['hostname_key']: r['vn_target'] for r in output if r['label'] == 'phishing'}.values())),
+        brand_intent_phishing_hosts=dict(Counter(v for v in {r['hostname_key']: r['brand_intent'] for r in output if r['label'] == 'phishing'}.values())),
         impersonation_sectors=dict(Counter(sector for r in output if r['label'] == 'unknown' for sector in r['impersonation_sector'].split(';') if sector)),
         note='Counts are observations, not unique domains. All binary labels are source-derived; candidate risk fields are triage signals only, not labels.',
         code_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
