@@ -382,7 +382,13 @@ def load_official() -> set[str]:
                 # same day: VietinBank's leasing subsidiary as registrant (2022-05-12, iNET), NS match
                 # per the registrar check (ns*.viettelidc.com.vn), hosted on Hostinger (AS47583);
                 # titled "Cho thuê tài chính | VietinBank Leasing"
-                "vietinbankleasing.vn"}
+                "vietinbankleasing.vn",
+                # the brand-registrant check of 2026-12-21 (00:30 UTC), confirmed by the author the
+                # same day: VNPAY (Công ty Cổ phần Giải pháp Thanh toán Việt Nam, 2017-05-26) and
+                # MobiFone (Tổng Công ty Viễn thông Mobifone, 2000-08-20) as registrants, both at
+                # P.A Vietnam, NS match per the registrar check (dotvndns), both resolving to
+                # 112.213.89.38 (SuperData, AS45544) with no page of their own: defensive registrations
+                "vnpayqr.vn", "mobifone.com.vn"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):
