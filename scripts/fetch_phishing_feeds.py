@@ -8,7 +8,7 @@ Sources (all public; each is optional and failures are tolerated):
   * OpenPhish community feed            (recent, live)
   * URLhaus recent URLs, still online   (abuse.ch; phishing + malware — tagged by source;
                                          needs ABUSECH_AUTH_KEY, see src_urlhaus)
-  * Phishing.Database ACTIVE domains    (mitchellkrogza; large, freshness-filtered to ACTIVE)
+  * Phishing.Database ACTIVE domains    (Phishing-Database on GitHub; large, freshness-filtered to ACTIVE)
   * ChongLuaDao current denylist        (rotating sample, VN community project)
   * PhishTank online-valid              (community-verified; read from the daily snapshot that
                                          fetch_blocklists.py already keeps, .vn names only -- see
@@ -44,6 +44,9 @@ from vn_filter import host_of, is_vn_target
 H = {"User-Agent": "research (contact: thaivn_ph@utc.edu.vn)"}
 OUT = os.path.join("data", "interim", "vn_phishing_candidates.csv")
 DENYLIST_URL = "https://chongluadao.vn/database/denylist"
+PHISHDB_DIR = ("https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/"
+               "phishing-domains-ACTIVE/")
+PHISHDB_PART_RE = re.compile(r"phishing-domains-ACTIVE\d+\.txt")
 PHISHTANK_URL = "http://data.phishtank.com/data/online-valid.csv"
 # fetch_blocklists.py (subdomain study) stores this feed once a day, gzipped, under this directory,
 # so the collector reads the newest snapshot instead of downloading 14 MB every hour.
@@ -96,9 +99,15 @@ def src_phishdb():
     # d.endswith(".vn") against the raw string -- so a compromised Vietnamese WordPress site
     # arriving as http://anhhungphat.vn/wp-content/... was rejected, which is the exact population
     # this feed is here for.
-    url = ("https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/"
-           "phishing-domains-ACTIVE.txt")
-    return [host_of(ln) for ln in _get(url).text.splitlines()
+    #
+    # Until 2026-12-22 03:00 this was one file at mitchellkrogza/Phishing.Database. The repository
+    # then split it into numbered parts under a directory, named by a manifest that lists some parts
+    # twice. A part that is missing raises, so half a list is never taken for the whole one.
+    parts = list(dict.fromkeys(ln.strip() for ln in _get(PHISHDB_DIR + "phishing-domains-ACTIVE.manifest.txt")
+                               .text.splitlines() if ln.strip()))
+    if not parts or not all(PHISHDB_PART_RE.fullmatch(p) for p in parts):
+        raise RuntimeError(f"phishdb manifest not understood: {parts[:3]}")
+    return [host_of(ln) for p in parts for ln in _get(PHISHDB_DIR + p).text.splitlines()
             if ln.strip() and not ln.startswith("#")]
 
 
