@@ -388,7 +388,12 @@ def load_official() -> set[str]:
                 # MobiFone (Tổng Công ty Viễn thông Mobifone, 2000-08-20) as registrants, both at
                 # P.A Vietnam, NS match per the registrar check (dotvndns), both resolving to
                 # 112.213.89.38 (SuperData, AS45544) with no page of their own: defensive registrations
-                "vnpayqr.vn", "mobifone.com.vn"}
+                "vnpayqr.vn", "mobifone.com.vn",
+                # the brand-registrant check of 2026-12-25 (08:30 UTC), confirmed by the author the
+                # same day: HDBank itself as registrant (2007-01-08, P.A Vietnam); NS mismatch per the
+                # registrar check (own name server wafdchcm01.hdbank.vn); pay.hdbank.vn is on AWS with
+                # an extended-validation certificate issued to the bank
+                "hdbank.vn"}
     try:
         with open(TOKENS_JSON, encoding="utf-8") as f:
             for t in json.load(f).get("tokens", []):
